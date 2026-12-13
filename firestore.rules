@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global safety net: Deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable global validation helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // 3. User profile path matching
+    match /users/{userId} {
+      // Allow read access strictly restricted to the owning authenticated user with valid ID format
+      allow get: if isOwner(userId) && (userId is string && userId.size() <= 128 && userId.matches('^[a-zA-Z0-9_\\-]+$'));
+      
+      // Block collection list queries entirely to secure PII or player statistics from scraping
+      allow list: if false;
+
+      // Type safety validation blueprint
+      function isValidUser(data) {
+        return data.keys().hasAll(['username', 'level', 'xp', 'score'])
+          && data.username is string && data.username.size() <= 200
+          && data.isGuest == false
+          && data.level is int && data.level >= 1 && data.level <= 20
+          && data.xp is int && data.xp >= 0
+          && data.score is int && data.score >= 0
+          && data.totalQuestions is int && data.totalQuestions >= 0
+          && data.correctAnswers is int && data.correctAnswers >= 0
+          && data.totalShots is int && data.totalShots >= 0
+          && data.correctShots is int && data.correctShots >= 0
+          && data.maxCombo is int && data.maxCombo >= 0
+          && data.playTime is int && data.playTime >= 0
+          && (!data.keys().hasAny(['highScore']) || (data.highScore is int && data.highScore >= 0))
+          && (!data.keys().hasAny(['masteredWords']) || (data.masteredWords is list && data.masteredWords.size() <= 500))
+          && (!data.keys().hasAny(['unlockedCategories']) || (data.unlockedCategories is list && data.unlockedCategories.size() <= 100))
+          && (!data.keys().hasAny(['unlockedAchievements']) || (data.unlockedAchievements is list && data.unlockedAchievements.size() <= 100))
+          && (!data.keys().hasAny(['customWords']) || (data.customWords is list && data.customWords.size() <= 200))
+          && (!data.keys().hasAny(['reviewWords']) || (data.reviewWords is map && data.reviewWords.size() <= 200));
+      }
+
+      // Check if customWords has been unmodified or is empty during profile creation
+      function isCustomWordsClean(data) {
+        return !data.keys().hasAny(['customWords']) || data.customWords.size() == 0;
+      }
+
+      // Check if customWords has changed between updates
+      function isCustomWordsUnchanged() {
+        return incoming().get('customWords', []) == resource.data.get('customWords', []);
+      }
+
+      // Check if current authenticated user is an administrator
+      function isAdminUser() {
+        return isSignedIn() && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid));
+      }
+
+      // Create rule ensuring matching uid ownership
+      allow create: if isOwner(userId) 
+        && (userId is string && userId.size() <= 128 && userId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && (isCustomWordsClean(incoming()) || isAdminUser());
+
+      // Update rule partition with immune fields protection
+      allow update: if isOwner(userId)
+        && (userId is string && userId.size() <= 128 && userId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidUser(incoming())
+        && incoming().uid == resource.data.uid
+        && (isCustomWordsUnchanged() || isAdminUser())
+        && (
+          incoming().diff(resource.data).affectedKeys().hasOnly([
+            'username', 'level', 'xp', 'score', 'totalQuestions', 'correctAnswers',
+            'totalShots', 'correctShots', 'maxCombo', 'playTime', 'masteredWords',
+            'reviewWords', 'unlockedCategories', 'unlockedAchievements', 'highScore', 'customWords', 'updatedAt', 'email'
+          ])
+        );
+
+      // Disable delete capability from client direct execution
+      allow delete: if false;
+    }
+
+    // 4. Admin users permissions path matching
+    match /adminUsers/{userId} {
+      // Allow read access so authenticated owners can verify their administrative status
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
+

@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Information about a player, their completed questions, scores, and words mastered or in review.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Unique user credentials identifier matched with Firebase Authentication."
+        },
+        "username": {
+          "type": "string",
+          "description": "The user's customizable display name."
+        },
+        "isGuest": {
+          "type": "boolean"
+        },
+        "level": {
+          "type": "integer",
+          "description": "The highest unlocked level number, ranges between 1 and 20."
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "correctAnswers": {
+          "type": "integer"
+        },
+        "totalShots": {
+          "type": "integer"
+        },
+        "correctShots": {
+          "type": "integer"
+        },
+        "maxCombo": {
+          "type": "integer"
+        },
+        "playTime": {
+          "type": "integer",
+          "description": "Accumulated game playing time measured in seconds."
+        },
+        "masteredWords": {
+          "type": "array",
+          "description": "Set of word IDs that have been repeatedly answered correctly."
+        },
+        "reviewWords": {
+          "type": "object",
+          "description": "Dictionary map of incorrectly answered word IDs to frequency count of misses."
+        },
+        "unlockedCategories": {
+          "type": "array"
+        },
+        "unlockedAchievements": {
+          "type": "array"
+        },
+        "highScore": {
+          "type": "integer"
+        },
+        "customWords": {
+          "type": "array",
+          "description": "List of user-defined vocabulary vocabulary words added via the Grimoire."
+        }
+      },
+      "required": ["username", "level", "xp", "score"]
+    },
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Permissions mapping specifying admin clearance.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Private database profiles accessible only by authenticated matching owners."
+    },
+    "/adminUsers/{userId}": {
+      "schema": "AdminUser",
+      "description": "Administrative access records."
+    }
+  }
+}

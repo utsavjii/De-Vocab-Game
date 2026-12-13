@@ -1,0 +1,6 @@
+{
+  "name": "Deutsch Vokab",
+  "description": "A spooky survival arcade shooting game that teaches German vocabulary through intense survival combat, creepy locations, and epic boss fights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
